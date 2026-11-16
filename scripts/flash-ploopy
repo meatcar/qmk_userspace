@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Wait for a Ploopy (RP2040) in bootloader mode, then flash a .uf2 to it.
+# Usage: scripts/flash-ploopy FIRMWARE.uf2
+set -euo pipefail
+uf2=${1:?usage: $0 FIRMWARE.uf2}
+[ -f "$uf2" ] || { echo "no such file: $uf2" >&2; exit 1; }
+root=$(dirname "$0")/..
+
+echo "waiting for bootloader: unplug, hold the bootloader button, plug back in"
+
+# NOTE: uf2conv finds mounted drives only; Linux without automount needs a mount.
+if [ "$(uname -s)" = Linux ] && command -v udisksctl >/dev/null; then
+    until findmnt -rn -S LABEL=RPI-RP2 >/dev/null; do
+        if [ -e /dev/disk/by-label/RPI-RP2 ]; then
+            udisksctl mount --no-user-interaction -b /dev/disk/by-label/RPI-RP2 >/dev/null 2>&1 || true
+        fi
+        sleep 0.5
+    done
+fi
+
+python3 "$root/qmk_firmware/util/uf2conv.py" --wait --deploy "$uf2"

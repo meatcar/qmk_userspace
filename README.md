@@ -93,6 +93,13 @@ To flash, unplug the A+, hold the bottom-left button, and plug it back in. Copy
 `ploopyco_aplus_rev2_001_meatcar.uf2` to the USB drive that appears. Holding
 bottom-left also resets saved options and VIA mappings.
 
+To copy it automatically, start this first; it waits for the bootloader drive,
+mounts it on Linux if needed, and flashes:
+
+```sh
+scripts/flash-ploopy ploopyco_aplus_rev2_001_meatcar.uf2
+```
+
 ### Ploopy Adept
 
 The Adept is called `madromys` in QMK. Its `meatcar` keymap keeps the stock button
@@ -105,7 +112,9 @@ for controls and loading the matching VIA definition.
 To flash, unplug the Adept, hold the bottom-left button, and plug it back in.
 Copy `ploopyco_madromys_rev1_001_meatcar.uf2` to the USB drive that appears.
 The Adept installs the firmware and restarts automatically. Holding bottom-left
-also resets saved settings and VIA mappings; back them up first. See the
+also resets saved settings and VIA mappings; back them up first.
+`scripts/flash-ploopy ploopyco_madromys_rev1_001_meatcar.uf2` waits for the
+drive and copies the firmware for you. See the
 [Adept programming guide](https://ploopyco.github.io/adept-trackball/appendices/programming/)
 for bootloader recovery instructions.
 

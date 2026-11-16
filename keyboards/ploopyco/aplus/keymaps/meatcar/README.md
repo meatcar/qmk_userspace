@@ -74,6 +74,8 @@ copies the keyboard definition and knob driver from Ploopy's fork into
 handles ball scrolling itself, so Ploopy's changes to that file do not apply.
 
 To flash, unplug the A+, hold the bottom-left button, and plug it back in. Copy
-`ploopyco_aplus_rev2_001_meatcar.uf2` to the USB drive that appears. Holding
-bottom-left also resets saved options and VIA mappings. VIA needs Ploopy's
+`ploopyco_aplus_rev2_001_meatcar.uf2` to the USB drive that appears, or start
+[`scripts/flash-ploopy`](../../../../../scripts/flash-ploopy) with that file first
+to wait for the drive and copy it. Holding bottom-left also resets saved options
+and VIA mappings. VIA needs Ploopy's
 [A+ definition](https://ploopyco.github.io/aplus-trackball/appendices/via/).
