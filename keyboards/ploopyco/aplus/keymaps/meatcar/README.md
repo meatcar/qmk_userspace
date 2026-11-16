@@ -48,20 +48,22 @@ the OS default. For smooth scrolling on macOS, use an app such as
 
 Hold the left knob and flick the ball:
 
-| Direction | Action |
-| --------- | ------ |
-| Right | Next desktop |
-| Down-right | Paste |
-| Down | Copy |
-| Down-left | Cut |
-| Left | Previous desktop |
-| Up-left | Undo |
-| Up | Play/pause |
-| Up-right | Redo |
+| Direction | Linux (niri) | Windows, macOS |
+| --------- | ------------ | -------------- |
+| Right | Super+L | Next desktop |
+| Down-right | Paste (Shift+Insert) | Paste |
+| Down | Super+J | Copy |
+| Down-left | Copy (Ctrl+Insert) | Cut |
+| Left | Super+H | Previous desktop |
+| Up-left | Undo | Undo |
+| Up | Super+K | Play/pause |
+| Up-right | Redo | Redo |
 
-Desktop switching and redo send OS-specific shortcuts (Linux: Ctrl+Alt+arrow).
-Ploopy's [keymap sheet](https://ploopyco.github.io/aplus-trackball/appendices/manual/)
-shows the same layout.
+On Linux the arrow directions send niri's Super+H/J/K/L focus binds, and copy and
+paste use the Insert shortcuts so a terminal does not get Ctrl+C. Windows and
+macOS keep Ploopy's [stock layout](https://ploopyco.github.io/aplus-trackball/appendices/manual/),
+with OS-specific desktop and redo shortcuts. Cut, copy, paste, and undo send
+Ctrl, not Cmd, on macOS.
 
 ## Build and flash
 

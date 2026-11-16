@@ -100,20 +100,14 @@ enum {
     LAYER_CONTROL
 };
 
-/* Override default function in submodule code so that we can blink whenever
-   a successful gesture is registered. */
-void pointing_device_gestures_trigger(uint8_t direction) {
-    
+/* Stock gestures for Windows, macOS, and unknown hosts. */
+static void stock_gesture(uint8_t direction) {
     /* Directions are numbered off 0-7, starting with east. */
     switch( direction ) {
         case 0: /* East, Next Virtual Desktop. */
             /* On Windows, send CTRL + LGUI + RIGHT. */
             if ( detected_host_os() == OS_WINDOWS ) {
                 tap_code16( LCG( KC_RIGHT ) );
-            }
-            /* On Linux, send CTRL + ALT + RIGHT. */
-            else if( detected_host_os() == OS_LINUX ) {
-                tap_code16( LCA( KC_RIGHT ) );
             }
             /* On MacOs, send Control + RIGHT. */
             else {
@@ -134,10 +128,6 @@ void pointing_device_gestures_trigger(uint8_t direction) {
             if ( detected_host_os() == OS_WINDOWS ) {
                 tap_code16( LCG( KC_LEFT ) );
             }
-            /* On Linux, send CTRL + ALT + LEFT. */
-            else if( detected_host_os() == OS_LINUX ) {
-                tap_code16( LCA( KC_LEFT ) );
-            }
             /* On MacOs, send Control + LEFT. */
             else {
                 tap_code16( LCTL( KC_LEFT ) );
@@ -150,8 +140,8 @@ void pointing_device_gestures_trigger(uint8_t direction) {
             tap_code16( KC_MEDIA_PLAY_PAUSE );
             break;
         case 7: /* North-East, Redo. */
-            /* On Windows/Linux, send CTRL + Y. */
-            if ( detected_host_os() == OS_WINDOWS || detected_host_os() == OS_LINUX ) {
+            /* On Windows, send CTRL + Y. */
+            if ( detected_host_os() == OS_WINDOWS ) {
                 tap_code16( C(KC_Y) );
             }
             /* On MacOs, send CMD + SHIFT + Z. */
@@ -166,17 +156,26 @@ void pointing_device_gestures_trigger(uint8_t direction) {
         default:
             break;
     }
+}
+
+/* Linux gestures: niri focus binds, copy/paste, undo/redo.
+   NOTE: Ctrl/Shift+Insert, since Ctrl+C interrupts in terminals. */
+const uint16_t PROGMEM pointing_device_gestures[NUM_GESTURE_DIRECTIONS] =
+    GESTURES_CARDINAL_AND_ORDINAL_DIRECTIONS( G(KC_K), C(KC_Y), G(KC_L), S(KC_INS), G(KC_J), C(KC_INS), G(KC_H), C(KC_Z) );
+
+/* Override default function in submodule code so that we can blink whenever
+   a successful gesture is registered. */
+void pointing_device_gestures_trigger(uint8_t direction) {
+    if ( detected_host_os() == OS_LINUX ) {
+        tap_code16( pointing_device_gestures_get_keycode( direction ) );
+    }
+    else {
+        stock_gesture( direction );
+    }
 
     /* Flash light to indicate successful gesture processing. */
     rgblight_blink_layer(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT*2);
 }
-
-/* Mouse gestures keymap. Since we cannot use custom keycodes in this array and
-   we've overridden the function that uses it, we define this here with
-   KC_NO (no action) to prevent a compiler error. See pointing_device_gestures_trigger()
-   for what the gestures actually do. */
-const uint16_t PROGMEM pointing_device_gestures[NUM_GESTURE_DIRECTIONS] =
-    GESTURES_CARDINAL_AND_ORDINAL_DIRECTIONS( KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO, KC_NO );
 
 /* Keymap. */
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
