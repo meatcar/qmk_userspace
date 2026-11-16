@@ -7,7 +7,7 @@ Personal [QMK userspace](https://docs.qmk.fm/newbs_external_userspace) for all m
 | `fc660c` | [`meatcar`](keyboards/fc660c/keymaps/meatcar/README.md) | Hasu controller, ATmega32U4; fixed keyboard map without VIA |
 | `cipulot/ec_660c` | `meatcar` | Cipulot controller, STM32F401; keyboard map with VIA and EC settings |
 | `ploopyco/madromys/rev1_001` | [`meatcar`](keyboards/ploopyco/madromys/keymaps/meatcar/README.md) | Ploopy Adept, RP2040; scrolling, straightening, pointer acceleration and VIA settings |
-| `ploopyco/aplus/rev2_001` | [`meatcar`](keyboards/ploopyco/aplus/keymaps/meatcar/README.md) | Ploopy A+, RP2040; Ploopy's stock keymap, knobs, gestures and VIA; keyboard from Ploopy's fork |
+| `ploopyco/aplus/rev2_001` | [`meatcar`](keyboards/ploopyco/aplus/keymaps/meatcar/README.md) | Ploopy A+, RP2040; stock keymap, knobs, gestures and VIA; natural tap-to-latch ball scroll; keyboard from Ploopy's fork |
 | `fc660c` | [`via`](keyboards/fc660c/keymaps/via/README.md) | Hasu controller; stock-style defaults with VIA remapping, built separately |
 
 ## Setup and build
@@ -86,7 +86,8 @@ qmk flash -kb fc660c -km meatcar
 
 ### Ploopy A+
 
-The A+ `meatcar` keymap is Ploopy's stock keymap, ready to customize. See the
+The A+ `meatcar` keymap is Ploopy's stock keymap with natural, tap-to-latch
+ball scrolling and a 2× vertical knob. See the
 [A+ guide](keyboards/ploopyco/aplus/keymaps/meatcar/README.md) for controls.
 To flash, unplug the A+, hold the bottom-left button, and plug it back in. Copy
 `ploopyco_aplus_rev2_001_meatcar.uf2` to the USB drive that appears. Holding

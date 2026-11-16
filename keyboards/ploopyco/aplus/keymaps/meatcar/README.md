@@ -1,9 +1,9 @@
 # Ploopy A+ controls
 
-This keymap is Ploopy's stock A+ firmware: the same buttons, knobs, gestures,
-layers, lighting, and saved options. It starts as a copy of the `default` keymap
-from Ploopy's [`ploopyco/a+` branch at ed6bc42](https://github.com/ploopyco/qmk_firmware/tree/ed6bc4231cc0c39f5f4c0ff82f0d5ad5d8ef7e6e/keyboards/ploopyco/aplus/keymaps/default),
-ready to customize. The build target is `ploopyco/aplus/rev2_001:meatcar`.
+This keymap is Ploopy's stock A+ firmware with reworked ball scrolling and a
+faster vertical knob. It started as a copy of the `default` keymap from Ploopy's
+[`ploopyco/a+` branch at ed6bc42](https://github.com/ploopyco/qmk_firmware/tree/ed6bc4231cc0c39f5f4c0ff82f0d5ad5d8ef7e6e/keyboards/ploopyco/aplus/keymaps/default).
+The build target is `ploopyco/aplus/rev2_001:meatcar`.
 
 ## Buttons
 
@@ -11,10 +11,10 @@ ready to customize. The build target is `ploopyco/aplus/rev2_001:meatcar`.
 | ------ | ---------------- | ------------- |
 | Top left left | Back | Cycle DPI; blinks N times for preset N |
 | Top left | Forward | Cycle LED brightness |
-| Top right | Hold to scroll | Toggle vertical knob: scroll / up-down arrows |
+| Top right | Ball scroll: tap to latch, hold | Toggle vertical knob: scroll / up-down arrows |
 | Top right right | Right click | Toggle horizontal knob: scroll / left-right arrows |
 | Bottom left | Left click | Toggle left-hand mode |
-| Bottom right | Middle click | Toggle drag scroll: hold / tap to latch |
+| Bottom right | Middle click | Toggle scroll units: by OS / whole notches |
 | Left knob press | Hold for gestures | Back to navigation |
 | Right knob press | Toggle control layer | Back to navigation |
 
@@ -22,11 +22,27 @@ Left-hand mode mirrors the buttons and swaps the knobs. The LEDs change colour
 with the layer and while a gesture is held, and blink to confirm an option
 change. Options and brightness persist across restarts.
 
+## Ball scrolling
+
+Tap the scroll button to latch scrolling on; tap it again or press any other
+button to stop. Hold it to scroll only while held. Vertical scrolling is
+natural: roll the ball up to move down the page, as on a trackpad. Horizontal
+scrolling follows the ball. Scrolling sticks to one axis and switches when the
+other axis is clearly stronger. Pointer acceleration is off while scrolling.
+
 ## Knobs
 
-The left knob scrolls vertically and the right knob horizontally. Linux and
-Windows get high-resolution wheel reports; macOS and unknown hosts get stepped
-scrolling. On the control layer both knobs change volume.
+The left knob scrolls vertically at twice stock speed, and the right knob
+scrolls horizontally. On the control layer both knobs change volume.
+
+## Scroll units
+
+Ball and knob scrolling use high-resolution wheel reports on Linux and Windows,
+and whole notches on macOS and unknown hosts. The control-layer bottom-right
+button forces whole notches, for KVMs and Synergy-style sharing where OS
+detection sees the wrong host. It blinks once for whole notches and twice for
+the OS default. For smooth scrolling on macOS, use an app such as
+[Mos](https://mos.caldis.me/).
 
 ## Gestures
 
@@ -52,10 +68,8 @@ shows the same layout.
 QMK 0.33.8 does not include the A+ yet. [`scripts/fetch-aplus`](../../../../../scripts/fetch-aplus)
 copies the keyboard definition and knob driver from Ploopy's fork into
 `qmk_firmware/`; `scripts/sync-qmk` and CI run it before building. The shared
-`ploopyco.c` stays at the QMK pin, so the Adept build is unaffected. Ploopy's
-branch changes that file to call keymap hooks after its own drag-scroll and DPI
-handling; the only visible difference here is which wins if the ball drag-scrolls
-while a knob turns.
+`ploopyco.c` stays at the QMK pin, so the Adept build is unaffected. This keymap
+handles ball scrolling itself, so Ploopy's changes to that file do not apply.
 
 To flash, unplug the A+, hold the bottom-left button, and plug it back in. Copy
 `ploopyco_aplus_rev2_001_meatcar.uf2` to the USB drive that appears. Holding

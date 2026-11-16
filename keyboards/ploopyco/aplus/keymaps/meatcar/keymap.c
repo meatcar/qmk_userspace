@@ -23,8 +23,14 @@
 #include "common/tmag5273wheel.h"
 #include "pointing_device_gestures.h"
 
-/* NOTE: QMK 0.33.8 ploopyco.h does not declare this ploopyco.c global. */
-extern bool is_drag_scroll;
+/* NOTE: 2x stock vertical knob speed (stock 4); must divide TMAG5273_WHEEL_DEADZONE. */
+#undef TMAG5273_VERTICAL_WHEEL_SPEED_DIV
+#define TMAG5273_VERTICAL_WHEEL_SPEED_DIV 2
+
+/* Ball drag scroll. Divisors are ball counts per wheel notch, as in stock. */
+#define DRAG_SCROLL_TAP_MS 200
+#define DRAG_SCROLL_DIVISOR_H 120
+#define DRAG_SCROLL_DIVISOR_V 36
 
 /* State variables for wheels. */
 uint16_t leftwheel_deadzone_center = 0;
@@ -68,7 +74,7 @@ typedef union {
     bool    left_handed :1;
     bool    horizontal_scroll_arrows :1;
     bool    vertical_scroll_arrows :1;
-    bool    drag_scroll_mode :1;
+    bool    whole_notch_scroll :1;
     uint8_t led_brightness: 8;
   };
 } user_config_t;
@@ -80,7 +86,7 @@ enum my_keycodes {
   PKC_TGL_MIRROR = SAFE_RANGE,
   PKC_TGL_VERT_SCRL,
   PKC_TGL_HORIZ_SCRL,
-  PKC_TGL_DRAG_SCRL,
+  PKC_TGL_WHOLE_NOTCH,
   PKC_GESTURE,
   PKC_DRAG_SCROLL,
   PKC_ADJUST_LED_BRIGHTNESS,
@@ -184,7 +190,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                                         TG(LAYER_CONTROL), PKC_GESTURE ),
     // Layer for all of the customization options.
     [LAYER_CONTROL] = LAYOUT(           PKC_BLINKY_DPI_CONFIG, PKC_ADJUST_LED_BRIGHTNESS, PKC_TGL_VERT_SCRL, PKC_TGL_HORIZ_SCRL,
-                                        PKC_TGL_MIRROR, PKC_TGL_DRAG_SCRL, 
+                                        PKC_TGL_MIRROR, PKC_TGL_WHOLE_NOTCH, 
                                         TG(LAYER_CONTROL), TG(LAYER_CONTROL) ),
     [3] = LAYOUT( _______, _______, _______, _______, _______, _______, _______, _______ ),
     [4] = LAYOUT( _______, _______, _______, _______, _______, _______, _______, _______ ),
@@ -237,7 +243,7 @@ void eeconfig_init_user(void) {
     user_config.left_handed = false;                // Right-handed.
     user_config.horizontal_scroll_arrows = false;   // False = Scroll events, True = left/right arrows.
     user_config.vertical_scroll_arrows = false;     // False = Scroll events, True = up/down arrows.
-    user_config.drag_scroll_mode = false;           // Hold to activate.
+    user_config.whole_notch_scroll = false;         // False = OS default, True = whole notches.
     user_config.led_brightness = 4;                 // Brightest mode by default.
 
     eeconfig_update_user(user_config.raw);
@@ -309,6 +315,77 @@ void keyboard_post_init_user(void) {
     /* Set an initial colour to establish a baseline brightness for the RGB layers. */
     rgblight_sethsv(0, 0, RGBLIGHT_VAL_STEP * user_config.led_brightness);
 }  
+/* Linux and Windows enable the HID resolution multiplier; others get whole notches. */
+static bool hires_scroll(void) {
+    os_variant_t os = detected_host_os();
+    return !user_config.whole_notch_scroll && (os == OS_WINDOWS || os == OS_LINUX);
+}
+
+static bool     scroll_held, scroll_latched, tap_eligible;
+static uint32_t scroll_pressed_at;
+static int32_t  scroll_h, scroll_v;
+static uint32_t recent_h, recent_v;
+static enum { AXIS_UNDECIDED, AXIS_HORIZONTAL, AXIS_VERTICAL } scroll_axis;
+
+static void reset_scroll_state(void) {
+    scroll_h = scroll_v = 0;
+    recent_h = recent_v = 0;
+    scroll_axis         = AXIS_UNDECIDED;
+}
+
+/* Any other button press stops drag scroll, latched or held. */
+bool pre_process_record_user(uint16_t keycode, keyrecord_t* record) {
+    if (IS_KEYEVENT(record->event) && record->event.pressed && keycode != DRAG_SCROLL && keycode != PKC_DRAG_SCROLL) {
+        scroll_held = scroll_latched = tap_eligible = false;
+        reset_scroll_state();
+    }
+    return true;
+}
+
+bool pointing_device_accel_should_process(void) {
+    return !scroll_held && !scroll_latched;
+}
+
+static mouse_hv_report_t scroll_steps(int32_t *remainder, uint8_t divisor) {
+    int32_t steps = *remainder / divisor;
+    if (steps > MOUSE_REPORT_HV_MAX) steps = MOUSE_REPORT_HV_MAX;
+    if (steps < MOUSE_REPORT_HV_MIN) steps = MOUSE_REPORT_HV_MIN;
+    *remainder -= steps * divisor;
+    return steps;
+}
+
+/* Scroll one axis at a time; switch when the other axis is twice as strong. */
+static report_mouse_t drag_scroll_task(report_mouse_t report) {
+    if (!scroll_held && !scroll_latched) return report;
+    if (scroll_held && (report.x || report.y)) tap_eligible = false;
+
+    uint16_t resolution = hires_scroll() ? pointing_device_get_hires_scroll_resolution() : 1;
+    scroll_h += report.x * resolution;
+    /* Natural vertical scroll: ball up (negative y) scrolls down. */
+    scroll_v += report.y * resolution;
+
+    if (report.x || report.y) {
+        recent_h = recent_h * 3 / 4 + abs(report.x);
+        recent_v = recent_v * 3 / 4 + abs(report.y);
+        if (scroll_axis == AXIS_UNDECIDED)
+            scroll_axis = recent_h > recent_v ? AXIS_HORIZONTAL : AXIS_VERTICAL;
+        else if (scroll_axis == AXIS_HORIZONTAL && recent_v > recent_h * 2)
+            scroll_axis = AXIS_VERTICAL;
+        else if (scroll_axis == AXIS_VERTICAL && recent_h > recent_v * 2)
+            scroll_axis = AXIS_HORIZONTAL;
+    }
+    if (scroll_axis == AXIS_HORIZONTAL)
+        scroll_v = 0;
+    else
+        scroll_h = 0;
+
+    /* Add, so knob scrolling within the same report is kept. */
+    report.h += scroll_steps(&scroll_h, DRAG_SCROLL_DIVISOR_H);
+    report.v += scroll_steps(&scroll_v, DRAG_SCROLL_DIVISOR_V);
+    report.x = report.y = 0;
+    return report;
+}
+
 
 bool process_record_user(uint16_t keycode, keyrecord_t* record) {
     switch (keycode) {
@@ -361,18 +438,18 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
                 }
             }
             return true;
-        case PKC_TGL_DRAG_SCRL:
+        case PKC_TGL_WHOLE_NOTCH:
             if (record->event.pressed) {
-                user_config.drag_scroll_mode ^= 1;
+                user_config.whole_notch_scroll ^= 1;
                 eeconfig_update_user(user_config.raw);
 
-                if( user_config.drag_scroll_mode ) {
+                if( user_config.whole_notch_scroll ) {
                     rgblight_blink_layer(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT*2);
-                    dprintf("Drag scroll: toggle to activate.\n");
+                    dprintf("Scroll units: whole notches.\n");
                 }
                 else {
                     rgblight_blink_layer_repeat(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT, 2);
-                    dprintf("Drag scroll: hold to activate.\n");
+                    dprintf("Scroll units: by host OS.\n");
                 }
             }
             return true;
@@ -388,17 +465,21 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
                 rgblight_set_layer_state(GESTURE_LAYER_COLOUR, false);
             }
             return true; 
+        /* Tap to latch, hold for momentary. DRAG_SCROLL covers VIA remaps. */
+        case DRAG_SCROLL:
         case PKC_DRAG_SCROLL:
-            if( user_config.drag_scroll_mode ) {
-                if (record->event.pressed) {
-                    toggle_drag_scroll();
-                }
+            if (record->event.pressed) {
+                tap_eligible      = !scroll_latched;
+                scroll_latched    = false;
+                scroll_held       = true;
+                scroll_pressed_at = timer_read32();
+            } else {
+                scroll_held    = false;
+                scroll_latched = tap_eligible && timer_elapsed32(scroll_pressed_at) < DRAG_SCROLL_TAP_MS;
+                tap_eligible   = false;
             }
-            /* Press and hold mode. */
-            else {
-                is_drag_scroll = record->event.pressed;
-            }
-            return true;
+            reset_scroll_state();
+            return false;
         case PKC_ADJUST_LED_BRIGHTNESS:
             /* Increase brightness in RGBLIGHT_VAL_STEP steps. 
                Go to minimum brightness if the max brightness is hit. */
@@ -445,7 +526,7 @@ int16_t rightwheel_volume_scroll_tick = 0;
 uint32_t leftwheel_timeout = 0;
 uint32_t rightwheel_timeout = 0;
 
-report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
+static report_mouse_t knob_task(report_mouse_t mouse_report) {
     // throttle reads
     if (timer_elapsed32(last_scroll_time) > 10) {
         uint16_t leftwheel_rawangle = tmag5273_get_angle(TMAG5273_D0_I2C_ADDRESS);
@@ -601,7 +682,7 @@ report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
         }
 
         /* If we're on Windows or Linux, send hi-res scroll events. */
-        if ( (detected_host_os() == OS_WINDOWS || detected_host_os() == OS_LINUX) ) {
+        if ( hires_scroll() ) {
             
             if ( leftwheel_deadzone_distance > (TMAG5273_WHEEL_DEADZONE - 10) ||
                  leftwheel_deadzone_distance < (-TMAG5273_WHEEL_DEADZONE + 10)) {
@@ -712,4 +793,8 @@ report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
     }
 
     return mouse_report;
+}
+
+report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
+    return drag_scroll_task(knob_task(mouse_report));
 }
