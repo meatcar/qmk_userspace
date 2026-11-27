@@ -1,0 +1,8 @@
+{
+    "features": {
+        "pointing_device": true
+    },
+    "license": "GPL-2.0-or-later",
+    "maintainer": "meatcar",
+    "module_name": "Drag Scroll"
+}

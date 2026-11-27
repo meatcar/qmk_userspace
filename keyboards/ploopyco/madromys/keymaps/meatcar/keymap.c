@@ -7,6 +7,7 @@
 
 #include QMK_KEYBOARD_H
 #include "pointing_device_accel.h"
+#include "drag_scroll.h"
 
 enum layers { NORMAL, STRAIGHTENED };
 
@@ -30,20 +31,9 @@ enum setting_ids { ACTIVE_DPI = 1, DPI_FIRST, DPI_LAST = DPI_FIRST + 4, DIVISOR_
 
 static const adept_settings_t defaults = {.dpi = {600, 900, 1200, 1600, 2400}, .tap_ms = 200, .chord_window_ms = 50, .chord_hold_ms = 200, .divisor_h = 8, .divisor_v = 8};
 static adept_settings_t       settings;
-static bool                   scroll_held, scroll_latched, tap_eligible;
-static uint32_t               scroll_pressed_at;
-static int32_t                scroll_h, scroll_v;
-static uint32_t               recent_h, recent_v;
-static enum { AXIS_UNDECIDED, AXIS_HORIZONTAL, AXIS_VERTICAL } scroll_axis;
 static uint8_t  chord_down, pending_chord;
 static uint32_t chord_pressed_at[3];
 static bool     chord_fired;
-
-static void reset_scroll_state(void) {
-    scroll_h = scroll_v = 0;
-    recent_h = recent_v = 0;
-    scroll_axis         = AXIS_UNDECIDED;
-}
 
 void eeconfig_init_user(void) {
     settings = defaults;
@@ -67,7 +57,6 @@ void keyboard_post_init_user(void) {
     if (!eeconfig_is_user_datablock_valid() || eeconfig_read_user_datablock(&settings, 0, sizeof(settings)) != sizeof(settings) || !settings_valid()) eeconfig_init_user();
     if (keyboard_config.dpi_config >= ARRAY_SIZE(settings.dpi)) keyboard_config.dpi_config = 1;
     apply_dpi();
-    scroll_held = scroll_latched = tap_eligible = false;
     chord_down = pending_chord = 0;
     chord_fired                = false;
     default_layer_set(1u << NORMAL);
@@ -128,65 +117,23 @@ void housekeeping_task_user(void) {
     }
 }
 
-bool process_record_user(uint16_t keycode, keyrecord_t *record) {
-    if (keycode != DRAG_SCROLL) return true;
-    if (record->event.pressed) {
-        tap_eligible      = !scroll_latched;
-        scroll_latched    = false;
-        scroll_held       = true;
-        scroll_pressed_at = timer_read32();
-    } else {
-        scroll_held    = false;
-        scroll_latched = tap_eligible && timer_elapsed32(scroll_pressed_at) < settings.tap_ms;
-        tap_eligible   = false;
-    }
-    reset_scroll_state();
-    return false;
-}
-
-static int8_t scroll_steps(int32_t *remainder, uint8_t divisor) {
-    int32_t steps = *remainder / divisor;
-    if (steps > 127) steps = 127;
-    if (steps < -127) steps = -127;
-    *remainder -= steps * divisor;
-    return steps;
-}
-
 bool pointing_device_accel_should_process(void) {
-    return !(layer_state & (1u << STRAIGHTENED)) && !scroll_held && !scroll_latched;
+    return !(layer_state & (1u << STRAIGHTENED)) && !drag_scroll_active();
 }
 
-report_mouse_t pointing_device_task_user(report_mouse_t report) {
-    if (!scroll_held && !scroll_latched) return report;
-    if (scroll_held && (report.x || report.y)) tap_eligible = false;
-    scroll_h += settings.invert_h ? -(int32_t)report.x : report.x;
-    scroll_v += settings.invert_v ? -(int32_t)report.y : report.y;
-    if (layer_state & (1u << STRAIGHTENED)) {
-        if (report.x || report.y) {
-            uint32_t h = report.x < 0 ? -(int32_t)report.x : report.x;
-            uint32_t v = report.y < 0 ? -(int32_t)report.y : report.y;
-            recent_h   = recent_h * 3 / 4 + h;
-            recent_v   = recent_v * 3 / 4 + v;
-            if (scroll_axis == AXIS_UNDECIDED)
-                scroll_axis = recent_h > recent_v ? AXIS_HORIZONTAL : AXIS_VERTICAL;
-            else if (scroll_axis == AXIS_HORIZONTAL && recent_v > recent_h * 2)
-                scroll_axis = AXIS_VERTICAL;
-            else if (scroll_axis == AXIS_VERTICAL && recent_h > recent_v * 2)
-                scroll_axis = AXIS_HORIZONTAL;
-        }
-        if (scroll_axis == AXIS_HORIZONTAL)
-            scroll_v = 0;
-        else
-            scroll_h = 0;
-    }
-    report.h = scroll_steps(&scroll_h, settings.divisor_h);
-    report.v = scroll_steps(&scroll_v, settings.divisor_v);
-    report.x = report.y = 0;
-    return report;
+drag_scroll_config_t drag_scroll_get_config(void) {
+    drag_scroll_config_t config = drag_scroll_default_config();
+    config.tap_ms               = settings.tap_ms;
+    config.divisor_h            = settings.divisor_h;
+    config.divisor_v            = settings.divisor_v;
+    config.invert_h             = settings.invert_h;
+    config.invert_v             = settings.invert_v;
+    config.straighten           = layer_state_is(STRAIGHTENED);
+    return config;
 }
 
 layer_state_t layer_state_set_user(layer_state_t state) {
-    reset_scroll_state();
+    drag_scroll_reset();
     return state;
 }
 
@@ -279,5 +226,5 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
     else
         *byte = value;
     if (id <= DPI_LAST) apply_dpi();
-    if (id >= DIVISOR_H && id <= INVERT_V) reset_scroll_state();
+    if (id >= DIVISOR_H && id <= INVERT_V) drag_scroll_reset();
 }

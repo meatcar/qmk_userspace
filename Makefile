@@ -18,7 +18,7 @@ endif
 
 ADEPT_MODULES := $(QMK_FIRMWARE_ROOT)/.build/adept_modules
 ADEPT_KEYMAP_JSON := $(QMK_USERSPACE)/keyboards/ploopyco/madromys/keymaps/meatcar/keymap.json
-ADEPT_MODULE_METADATA := $(QMK_USERSPACE)/modules/drashna/pointing_device_accel/qmk_module.json
+ADEPT_MODULE_METADATA := $(QMK_USERSPACE)/modules/meatcar/drag_scroll/qmk_module.json $(QMK_USERSPACE)/modules/drashna/pointing_device_accel/qmk_module.json
 
 .PHONY: test-adept
 test-adept: $(ADEPT_MODULES)/community_modules.h $(ADEPT_MODULES)/community_modules.c $(ADEPT_MODULES)/community_modules_introspection.h $(ADEPT_MODULES)/community_modules_introspection.c

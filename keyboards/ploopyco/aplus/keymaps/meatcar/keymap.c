@@ -22,15 +22,11 @@
 
 #include "common/tmag5273wheel.h"
 #include "pointing_device_gestures.h"
+#include "drag_scroll.h"
 
 /* NOTE: 2x stock vertical knob speed (stock 4); must divide TMAG5273_WHEEL_DEADZONE. */
 #undef TMAG5273_VERTICAL_WHEEL_SPEED_DIV
 #define TMAG5273_VERTICAL_WHEEL_SPEED_DIV 2
-
-/* Ball drag scroll. Divisors are ball counts per wheel notch, as in stock. */
-#define DRAG_SCROLL_TAP_MS 200
-#define DRAG_SCROLL_DIVISOR_H 120
-#define DRAG_SCROLL_DIVISOR_V 36
 
 /* State variables for wheels. */
 uint16_t leftwheel_deadzone_center = 0;
@@ -320,71 +316,20 @@ static bool hires_scroll(void) {
     return !user_config.whole_notch_scroll && (os == OS_WINDOWS || os == OS_LINUX);
 }
 
-static bool     scroll_held, scroll_latched, tap_eligible;
-static uint32_t scroll_pressed_at;
-static int32_t  scroll_h, scroll_v;
-static uint32_t recent_h, recent_v;
-static enum { AXIS_UNDECIDED, AXIS_HORIZONTAL, AXIS_VERTICAL } scroll_axis;
-
-static void reset_scroll_state(void) {
-    scroll_h = scroll_v = 0;
-    recent_h = recent_v = 0;
-    scroll_axis         = AXIS_UNDECIDED;
+drag_scroll_config_t drag_scroll_get_config(void) {
+    drag_scroll_config_t config = drag_scroll_default_config();
+    config.hires                = hires_scroll();
+    return config;
 }
 
-/* Any other button press stops drag scroll, latched or held. */
-bool pre_process_record_user(uint16_t keycode, keyrecord_t* record) {
-    if (IS_KEYEVENT(record->event) && record->event.pressed && keycode != DRAG_SCROLL && keycode != PKC_DRAG_SCROLL) {
-        scroll_held = scroll_latched = tap_eligible = false;
-        reset_scroll_state();
-    }
-    return true;
+/* NOTE: DRAG_SCROLL covers VIA remaps. */
+bool drag_scroll_is_key(uint16_t keycode) {
+    return keycode == DRAG_SCROLL || keycode == PKC_DRAG_SCROLL;
 }
 
 bool pointing_device_accel_should_process(void) {
-    return !scroll_held && !scroll_latched;
+    return !drag_scroll_active();
 }
-
-static mouse_hv_report_t scroll_steps(int32_t *remainder, uint8_t divisor) {
-    int32_t steps = *remainder / divisor;
-    if (steps > MOUSE_REPORT_HV_MAX) steps = MOUSE_REPORT_HV_MAX;
-    if (steps < MOUSE_REPORT_HV_MIN) steps = MOUSE_REPORT_HV_MIN;
-    *remainder -= steps * divisor;
-    return steps;
-}
-
-/* Scroll one axis at a time; switch when the other axis is twice as strong. */
-static report_mouse_t drag_scroll_task(report_mouse_t report) {
-    if (!scroll_held && !scroll_latched) return report;
-    if (scroll_held && (report.x || report.y)) tap_eligible = false;
-
-    uint16_t resolution = hires_scroll() ? pointing_device_get_hires_scroll_resolution() : 1;
-    scroll_h += report.x * resolution;
-    /* Natural vertical scroll: ball up (negative y) scrolls down. */
-    scroll_v += report.y * resolution;
-
-    if (report.x || report.y) {
-        recent_h = recent_h * 3 / 4 + abs(report.x);
-        recent_v = recent_v * 3 / 4 + abs(report.y);
-        if (scroll_axis == AXIS_UNDECIDED)
-            scroll_axis = recent_h > recent_v ? AXIS_HORIZONTAL : AXIS_VERTICAL;
-        else if (scroll_axis == AXIS_HORIZONTAL && recent_v > recent_h * 2)
-            scroll_axis = AXIS_VERTICAL;
-        else if (scroll_axis == AXIS_VERTICAL && recent_h > recent_v * 2)
-            scroll_axis = AXIS_HORIZONTAL;
-    }
-    if (scroll_axis == AXIS_HORIZONTAL)
-        scroll_v = 0;
-    else
-        scroll_h = 0;
-
-    /* Add, so knob scrolling within the same report is kept. */
-    report.h += scroll_steps(&scroll_h, DRAG_SCROLL_DIVISOR_H);
-    report.v += scroll_steps(&scroll_v, DRAG_SCROLL_DIVISOR_V);
-    report.x = report.y = 0;
-    return report;
-}
-
 
 bool process_record_user(uint16_t keycode, keyrecord_t* record) {
     switch (keycode) {
@@ -464,21 +409,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
                 rgblight_set_layer_state(GESTURE_LAYER_COLOUR, false);
             }
             return true; 
-        /* Tap to latch, hold for momentary. DRAG_SCROLL covers VIA remaps. */
-        case DRAG_SCROLL:
-        case PKC_DRAG_SCROLL:
-            if (record->event.pressed) {
-                tap_eligible      = !scroll_latched;
-                scroll_latched    = false;
-                scroll_held       = true;
-                scroll_pressed_at = timer_read32();
-            } else {
-                scroll_held    = false;
-                scroll_latched = tap_eligible && timer_elapsed32(scroll_pressed_at) < DRAG_SCROLL_TAP_MS;
-                tap_eligible   = false;
-            }
-            reset_scroll_state();
-            return false;
         case PKC_ADJUST_LED_BRIGHTNESS:
             /* Increase brightness in RGBLIGHT_VAL_STEP steps. 
                Go to minimum brightness if the max brightness is hit. */
@@ -525,7 +455,7 @@ int16_t rightwheel_volume_scroll_tick = 0;
 uint32_t leftwheel_timeout = 0;
 uint32_t rightwheel_timeout = 0;
 
-static report_mouse_t knob_task(report_mouse_t mouse_report) {
+report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
     // throttle reads
     if (timer_elapsed32(last_scroll_time) > 10) {
         uint16_t leftwheel_rawangle = tmag5273_get_angle(TMAG5273_D0_I2C_ADDRESS);
@@ -792,8 +722,4 @@ static report_mouse_t knob_task(report_mouse_t mouse_report) {
     }
 
     return mouse_report;
-}
-
-report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
-    return drag_scroll_task(knob_task(mouse_report));
 }

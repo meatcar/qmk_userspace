@@ -9,8 +9,8 @@ MOUSEKEY_ENABLE = yes
 EEPROM_DRIVER = transient
 
 SRC += keyboards/ploopyco/ploopyco.c
-SRC += pointing_device_accel.c .build/adept_modules/community_modules.c
-VPATH += keyboards/ploopyco keyboards/ploopyco/common $(QMK_USERSPACE)/modules/drashna/pointing_device_accel .build/adept_modules
+SRC += drag_scroll.c pointing_device_accel.c .build/adept_modules/community_modules.c
+VPATH += keyboards/ploopyco keyboards/ploopyco/common $(QMK_USERSPACE)/modules/meatcar/drag_scroll $(QMK_USERSPACE)/modules/drashna/pointing_device_accel .build/adept_modules
 OPT_DEFS += -DQMK_KEYBOARD_H=\"adept.h\" -DCOMMUNITY_MODULES_ENABLE
 CFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all
 CXXFLAGS += -fsanitize=address,undefined -fno-sanitize-recover=all

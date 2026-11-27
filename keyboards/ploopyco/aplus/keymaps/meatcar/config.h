@@ -19,3 +19,9 @@
 #pragma once
 
 #define DYNAMIC_KEYMAP_LAYER_COUNT 8
+
+/* NOTE: Stock divisors. No DRAG_SCROLL_INVERT_V: ball up scrolls down. */
+#define DRAG_SCROLL_DIVISOR_H 120
+#define DRAG_SCROLL_DIVISOR_V 36
+#define DRAG_SCROLL_STRAIGHTEN
+#define DRAG_SCROLL_STOP_ON_KEYPRESS
