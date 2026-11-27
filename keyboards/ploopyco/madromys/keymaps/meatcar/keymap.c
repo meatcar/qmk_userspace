@@ -29,7 +29,7 @@ _Static_assert(sizeof(adept_settings_t) == EECONFIG_USER_DATA_SIZE, "Update EEPR
 
 enum setting_ids { ACTIVE_DPI = 1, DPI_FIRST, DPI_LAST = DPI_FIRST + 4, DIVISOR_H, DIVISOR_V, INVERT_H, INVERT_V, TAP_MS, CHORD_WINDOW_MS, CHORD_HOLD_MS };
 
-static const adept_settings_t defaults = {.dpi = {600, 900, 1200, 1600, 2400}, .tap_ms = 200, .chord_window_ms = 50, .chord_hold_ms = 200, .divisor_h = 8, .divisor_v = 8};
+static const adept_settings_t defaults = {.dpi = {600, 900, 1200, 1600, 2400}, .tap_ms = 200, .chord_window_ms = 50, .chord_hold_ms = 200, .divisor_h = 32, .divisor_v = 32};
 static adept_settings_t       settings;
 static uint8_t  chord_down, pending_chord;
 static uint32_t chord_pressed_at[3];

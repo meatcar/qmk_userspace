@@ -27,11 +27,9 @@ drag_scroll_config_t drag_scroll_default_config(void) {
     config.stop_on_keypress = true;
 #endif
 #if defined(POINTING_DEVICE_HIRES_SCROLL_ENABLE) && defined(OS_DETECTION_ENABLE)
-    /* NOTE: macOS ignores the HID resolution multiplier. */
+    /* NOTE: Only Linux and Windows enable the HID resolution multiplier. */
     os_variant_t os = detected_host_os();
-    config.hires    = os == OS_WINDOWS || os == OS_LINUX;
-#elif defined(POINTING_DEVICE_HIRES_SCROLL_ENABLE)
-    config.hires = true;
+    if (os == OS_WINDOWS || os == OS_LINUX) config.wheel = DRAG_SCROLL_WHEEL_SMOOTH;
 #endif
     return config;
 }
@@ -85,12 +83,12 @@ bool process_record_drag_scroll(uint16_t keycode, keyrecord_t *record) {
     return false;
 }
 
-static mouse_hv_report_t scroll_steps(int32_t *remainder, uint8_t divisor) {
+static mouse_hv_report_t scroll_steps(int32_t *remainder, uint8_t divisor, int32_t scale) {
     int32_t steps = *remainder / divisor;
-    if (steps > MOUSE_REPORT_HV_MAX) steps = MOUSE_REPORT_HV_MAX;
-    if (steps < MOUSE_REPORT_HV_MIN) steps = MOUSE_REPORT_HV_MIN;
+    if (steps > MOUSE_REPORT_HV_MAX / scale) steps = MOUSE_REPORT_HV_MAX / scale;
+    if (steps < MOUSE_REPORT_HV_MIN / scale) steps = MOUSE_REPORT_HV_MIN / scale;
     *remainder -= steps * divisor;
-    return steps;
+    return steps * scale;
 }
 
 /* Straightening scrolls one axis; it switches when the other is twice as strong. */
@@ -98,13 +96,14 @@ report_mouse_t pointing_device_task_drag_scroll(report_mouse_t report) {
     if (!held && !latched) return report;
     if (held && (report.x || report.y)) tap_eligible = false;
 
-    drag_scroll_config_t config     = drag_scroll_get_config();
-    int32_t              resolution = 1;
+    drag_scroll_config_t config = drag_scroll_get_config();
+    int32_t              in = 1, out = 1;
 #ifdef POINTING_DEVICE_HIRES_SCROLL_ENABLE
-    if (config.hires) resolution = pointing_device_get_hires_scroll_resolution();
+    if (config.wheel == DRAG_SCROLL_WHEEL_SMOOTH) in = pointing_device_get_hires_scroll_resolution();
+    if (config.wheel == DRAG_SCROLL_WHEEL_NOTCHES) out = pointing_device_get_hires_scroll_resolution();
 #endif
-    remainder_h += (config.invert_h ? -(int32_t)report.x : report.x) * resolution;
-    remainder_v += (config.invert_v ? -(int32_t)report.y : report.y) * resolution;
+    remainder_h += (config.invert_h ? -(int32_t)report.x : report.x) * in;
+    remainder_v += (config.invert_v ? -(int32_t)report.y : report.y) * in;
 
     if (config.straighten) {
         if (report.x || report.y) {
@@ -124,8 +123,8 @@ report_mouse_t pointing_device_task_drag_scroll(report_mouse_t report) {
     }
 
     /* Add, so wheel scrolling in the same report is kept. */
-    report.h += scroll_steps(&remainder_h, config.divisor_h);
-    report.v += scroll_steps(&remainder_v, config.divisor_v);
+    report.h += scroll_steps(&remainder_h, config.divisor_h, out);
+    report.v += scroll_steps(&remainder_v, config.divisor_v, out);
     report.x = report.y = 0;
     return report;
 }

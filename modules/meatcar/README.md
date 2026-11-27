@@ -11,8 +11,10 @@ trackballs. It replaces Ploopy's built-in drag scroll on the `DRAG_SCROLL` key:
 - Optional straightening scrolls one axis at a time and switches when the other
   axis is twice as strong.
 - Optional stop on any other keypress.
-- Sends high-resolution wheel units when the keyboard enables
-  `POINTING_DEVICE_HIRES_SCROLL_ENABLE` and the host is Linux or Windows.
+- With `POINTING_DEVICE_HIRES_SCROLL_ENABLE` and `OS_DETECTION_ENABLE`, sends
+  fractional high-resolution wheel units on Linux and Windows, and whole notches
+  on macOS and unknown hosts, which ignore the resolution multiplier. Add
+  `WHEEL_EXTENDED_REPORT` so a full notch fits in a report.
 
 The Adept and A+ keymaps in this repository use it.
 
@@ -43,7 +45,9 @@ Override these in `keymap.c` to change behavior at runtime:
 
 - `drag_scroll_config_t drag_scroll_get_config(void)`: return the settings to
   use now. Start from `drag_scroll_default_config()`. The Adept reads its VIA
-  settings and layer here.
+  settings and layer here. Set `.wheel` to `DRAG_SCROLL_WHEEL_NOTCHES` for whole
+  notches in high-resolution units, as the A+ whole-notch toggle does; use it
+  only when the default is `DRAG_SCROLL_WHEEL_SMOOTH`.
 - `bool drag_scroll_is_key(uint16_t keycode)`: add keycodes that act as the
   scroll key. The A+ adds its `PKC_DRAG_SCROLL`.
 

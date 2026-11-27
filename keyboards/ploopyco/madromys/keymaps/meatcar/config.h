@@ -12,3 +12,7 @@
 // NOTE: Acceleration uses firmware defaults, not the module's optional VIA storage.
 #define VIA_EEPROM_CUSTOM_CONFIG_SIZE 0
 #define VIA_EEPROM_CUSTOM_CONFIG_ERROR_OVERRIDE
+
+#define POINTING_DEVICE_HIRES_SCROLL_ENABLE
+#define WHEEL_EXTENDED_REPORT
+#define DRAG_SCROLL_STOP_ON_KEYPRESS

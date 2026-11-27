@@ -29,6 +29,8 @@ button to stop. Hold it to scroll only while held. Vertical scrolling is
 natural: roll the ball up to move down the page, as on a trackpad. Horizontal
 scrolling follows the ball. Scrolling sticks to one axis and switches when the
 other axis is clearly stronger. Pointer acceleration is off while scrolling.
+The shared [drag scroll module](../../../../../modules/meatcar/README.md)
+implements this, as on the Adept.
 
 ## Knobs
 
@@ -39,8 +41,8 @@ scrolls horizontally. On the control layer both knobs change volume.
 
 Ball and knob scrolling use high-resolution wheel reports on Linux and Windows,
 and whole notches on macOS and unknown hosts. The control-layer bottom-right
-button forces whole notches, for KVMs and Synergy-style sharing where OS
-detection sees the wrong host. It blinks once for whole notches and twice for
+button forces whole notches, still sent in high-resolution units on Linux and
+Windows, for apps that ignore fractions or OS detection that sees the wrong host. It blinks once for whole notches and twice for
 the OS default. For smooth scrolling on macOS, use an app such as
 [Mos](https://mos.caldis.me/).
 
@@ -70,8 +72,8 @@ Ctrl, not Cmd, on macOS.
 QMK 0.33.8 does not include the A+ yet. [`scripts/fetch-aplus`](../../../../../scripts/fetch-aplus)
 copies the keyboard definition and knob driver from Ploopy's fork into
 `qmk_firmware/`; `scripts/sync-qmk` and CI run it before building. The shared
-`ploopyco.c` stays at the QMK pin, so the Adept build is unaffected. This keymap
-handles ball scrolling itself, so Ploopy's changes to that file do not apply.
+`ploopyco.c` stays at the QMK pin, so the Adept build is unaffected. The drag scroll
+module handles ball scrolling, so Ploopy's changes to that file do not apply.
 
 To flash, unplug the A+, hold the bottom-left button, and plug it back in. Copy
 `ploopyco_aplus_rev2_001_meatcar.uf2` to the USB drive that appears, or start

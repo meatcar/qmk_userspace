@@ -23,6 +23,10 @@ void pointing_device_driver_set_cpi(uint16_t cpi) {
 
 using testing::_;
 
+MATCHER_P5(ExtendedMouseReport, x, y, h, v, buttons, "matches extended mouse report") {
+    return arg.x == x && arg.y == y && arg.h == h && arg.v == v && arg.buttons == buttons;
+}
+
 class Adept : public TestFixture {
    protected:
     KeymapKey left{0, 0, 0, MS_BTN1};
@@ -33,11 +37,24 @@ class Adept : public TestFixture {
     KeymapKey middle{0, 5, 0, MS_BTN3};
 
     void SetUp() override {
+        TestDriver driver;
+        erase_wlength_data();
         eeconfig_init_quantum();
         keyboard_init();
         pd_clear_movement();
         EXPECT_TRUE(pointing_device_accel_get_enabled());
         pointing_device_accel_enabled(false);
+        set(7, 8);
+        set(8, 8);
+    }
+
+    static constexpr std::initializer_list<uint16_t> LINUX = {0xFF, 0xFF, 0xFF};
+    static constexpr std::initializer_list<uint16_t> MACOS = {0x2, 0x24, 0x2, 0x28, 0xFF};
+
+    void host(std::initializer_list<uint16_t> w_lengths) {
+        erase_wlength_data();
+        for (uint16_t w_length : w_lengths)
+            process_wlength(w_length);
     }
 
     void press(KeymapKey key) {
@@ -138,6 +155,7 @@ TEST_F(AdeptAcceleration, HeldAndLatchedScrollingBypassAccelerationInBothModes) 
     EXPECT_MOUSE_REPORT(driver, (0, 0, 3, 5, 0));
     move(24, -40);
     chord(back, right);
+    tap_key(scroll);
     EXPECT_MOUSE_REPORT(driver, (0, 0, 0, 5, 0));
     move(24, -40);
     tap_key(scroll);
@@ -156,6 +174,7 @@ TEST_F(AdeptAcceleration, ExtendedReportsPreserveLargePointerMovement) {
 
 TEST_F(Adept, StockLayoutAndDefaults) {
     TestDriver     driver;
+    eeconfig_init_user();
     const uint16_t codes[] = {MS_BTN1, MS_BTN4, MS_BTN5, DRAG_SCROLL, MS_BTN2, MS_BTN3};
     for (uint8_t layer = 0; layer < 2; ++layer) {
         for (uint8_t col = 0; col < 6; ++col) {
@@ -168,8 +187,8 @@ TEST_F(Adept, StockLayoutAndDefaults) {
     EXPECT_EQ(get(4), 12);
     EXPECT_EQ(get(5), 16);
     EXPECT_EQ(get(6), 24);
-    EXPECT_EQ(get(7), 8);
-    EXPECT_EQ(get(8), 8);
+    EXPECT_EQ(get(7), 32);
+    EXPECT_EQ(get(8), 32);
     EXPECT_EQ(get(9), 0);
     EXPECT_EQ(get(10), 0);
     EXPECT_EQ(get(11, true), 200);
@@ -427,9 +446,9 @@ TEST_F(Adept, StraighteningUsesBallDirectionBeforeViaSpeedAndPreservesButtons) {
     set(9, 1);
     set(10, 1);
     chord(back, right);
-    tap_key(scroll);
     EXPECT_MOUSE_REPORT(driver, (0, 0, 0, 0, 1));
     press(left);
+    tap_key(scroll);
     EXPECT_MOUSE_REPORT(driver, (0, 0, 0, -10, 1));
     move(24, -40);
     EXPECT_MOUSE_REPORT(driver, (0, 0, -120, 0, 1));
@@ -455,6 +474,7 @@ TEST_F(Adept, StraighteningResetsWithScrollModeAndViaSettings) {
     move(32, -8);
     chord(back, right);
     chord(back, right);
+    tap_key(scroll);
     EXPECT_MOUSE_REPORT(driver, (0, 0, 0, 1, 0));
     move(0, -8);
     set(7, 1);
@@ -468,14 +488,16 @@ TEST_F(Adept, StraighteningResetsWithScrollModeAndViaSettings) {
     tap_key(scroll);
 }
 
-TEST_F(Adept, ChangingModeDiscardsFractionalScrollFromThePreviousMode) {
+TEST_F(Adept, ChangingModeCancelsScrollAndDiscardsFractionsBeforeReactivation) {
     TestDriver driver;
     tap_key(scroll);
     EXPECT_NO_MOUSE_REPORT(driver);
     move(7, -3);
     chord(back, right);
+    tap_key(scroll);
     move(1, -5);
     chord(right, back);
+    tap_key(scroll);
     move(1, -3);
     VERIFY_AND_CLEAR(driver);
     EXPECT_MOUSE_REPORT(driver, (0, 0, 1, 1, 0));
@@ -658,5 +680,65 @@ TEST_F(Adept, InvalidViaValuesAndCorruptSettingsRecoverSafely) {
     keyboard_init();
     EXPECT_EQ(get(3), 9);
     EXPECT_EQ(get(11, true), 200);
-    EXPECT_EQ(get(7), 8);
+    EXPECT_EQ(get(7), 32);
+}
+
+class CancelScroll : public Adept, public testing::WithParamInterface<uint8_t> {};
+
+TEST_P(CancelScroll, OtherButtonsCancelLatchedScrollingOnPressAndStillClick) {
+    TestDriver      driver;
+    const KeymapKey buttons[] = {left, middle, back, forward, right};
+    const uint8_t   masks[]   = {1, 4, 8, 16, 2};
+    const uint8_t   index     = GetParam();
+    tap_key(scroll);
+    if (index < 2) EXPECT_MOUSE_REPORT(driver, (0, 0, 0, 0, masks[index]));
+    press(buttons[index]);
+    EXPECT_MOUSE_REPORT(driver, (24, -16, 0, 0, index < 2 ? masks[index] : 0));
+    move(24, 16);
+    if (index >= 2) EXPECT_MOUSE_REPORT(driver, (0, 0, 0, 0, masks[index]));
+    idle_for(60);
+    EXPECT_EMPTY_MOUSE_REPORT(driver);
+    release(buttons[index]);
+}
+INSTANTIATE_TEST_CASE_P(AllOtherButtons, CancelScroll, testing::Values(0, 1, 2, 3, 4));
+
+TEST_F(Adept, ComboCancelsScrollingBeforeRecognitionAndStillSwitchesMode) {
+    TestDriver driver;
+    tap_key(scroll);
+    press(back);
+    EXPECT_MOUSE_REPORT(driver, (24, -16, 0, 0, 0));
+    move(24, 16);
+    press(right);
+    idle_for(200);
+    EXPECT_EQ(layer_state, 2);
+    release(back);
+    release(right);
+}
+
+TEST_F(Adept, AnotherPressCancelsHeldScrollingWithoutRelatchingOnRelease) {
+    TestDriver driver;
+    press(scroll);
+    EXPECT_MOUSE_REPORT(driver, (0, 0, 0, 0, 1));
+    press(left);
+    release(scroll);
+    EXPECT_MOUSE_REPORT(driver, (24, -16, 0, 0, 1));
+    move(24, 16);
+    EXPECT_EMPTY_MOUSE_REPORT(driver);
+    release(left);
+}
+
+TEST_F(Adept, LinuxScrollsInFractionalHighResolutionUnitsAndMacosInNotches) {
+    TestDriver driver;
+    host(LINUX);
+    press(scroll);
+    EXPECT_CALL(driver, send_mouse_mock(ExtendedMouseReport(0, 0, 45, 255, 0)));
+    move(3, -17);
+    EXPECT_CALL(driver, send_mouse_mock(ExtendedMouseReport(0, 0, -15, 0, 0)));
+    move(-1, 0);
+    release(scroll);
+    host(MACOS);
+    press(scroll);
+    EXPECT_MOUSE_REPORT(driver, (0, 0, 0, 2, 0));
+    move(3, -17);
+    release(scroll);
 }

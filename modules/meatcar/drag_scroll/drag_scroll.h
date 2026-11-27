@@ -17,13 +17,19 @@
 #    define DRAG_SCROLL_DIVISOR_V 8
 #endif
 
+typedef enum {
+    DRAG_SCROLL_WHEEL_LEGACY,  /* One unit per notch. */
+    DRAG_SCROLL_WHEEL_NOTCHES, /* High-resolution units, whole notches only. */
+    DRAG_SCROLL_WHEEL_SMOOTH,  /* High-resolution units, fractional notches. */
+} drag_scroll_wheel_t;
+
 typedef struct {
     uint16_t tap_ms;
     uint8_t  divisor_h, divisor_v;
     bool     invert_h, invert_v;
     bool     straighten;
     bool     stop_on_keypress;
-    bool     hires;
+    drag_scroll_wheel_t wheel;
 } drag_scroll_config_t;
 
 /* Settings from the DRAG_SCROLL_* defines and the detected host OS. */

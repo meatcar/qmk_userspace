@@ -21,8 +21,16 @@ without moving the ball, latches scrolling on. Moving the ball or holding for at
 least the cutoff makes it momentary. If scrolling was already latched, pressing
 the button clears the latch; it still scrolls while held and stops on release.
 
-Fractional scroll movement accumulates instead of being discarded. Pointer motion
-stops while scrolling, but mouse buttons still work.
+Pressing any other button stops held or latched scrolling and still clicks. This
+happens before chord recognition, so a chord also stops scrolling. Fractional
+scroll movement accumulates instead of being discarded, and pointer motion stops
+while scrolling.
+
+Scrolling uses high-resolution wheel reports on Linux and Windows, so slow ball
+movement scrolls less than a notch, and whole notches on macOS and unknown hosts.
+QMK's OS detection picks the mode. Visible smoothness depends on the host and
+application. The shared [drag scroll module](../../../../../modules/meatcar/README.md)
+implements scrolling for this keymap and the A+.
 
 ## Held chords
 
@@ -97,14 +105,15 @@ does not contain these menus.
 | Menu | Settings and defaults |
 | ---- | --------------------- |
 | DPI | Active preset: 2, at 900 DPI; five presets: 600, 900, 1200, 1600, 2400 DPI |
-| Scrolling | Horizontal/vertical divisors: 8 each; direction reversal: off |
+| Scrolling | Horizontal/vertical divisors: 32 each; direction reversal: off |
 | Advanced | Tap cutoff: 200 ms; chord press window: 50 ms; chord hold: 200 ms |
 
 DPI sliders use units of 100 DPI: a value of 9 means 900 DPI. The range is
 100–12000 DPI in 100-DPI steps. To change the current DPI, select the active
 preset and edit its corresponding slider. Scroll divisors range from 1–64;
 higher values scroll more slowly. Direction reversal affects scrolling, not
-pointer movement.
+pointer movement. Saved divisors survive firmware updates; set both to 32 to
+match the current default.
 
 Settings take effect immediately. VIA's save command persists them on the device.
 The DPI chord uses the editable presets and saves its active preset. Reconnecting
@@ -147,7 +156,7 @@ make test-adept TEST_ARGS='--gtest_shuffle --gtest_repeat=20'
 ```
 
 The tests cover tap/hold boundaries, both chord orders, click suppression,
-fractional scrolling, continuous straightening and its switching threshold,
+scroll cancellation by other buttons, host wheel units, fractional scrolling, continuous straightening and its switching threshold,
 pointer acceleration and bypasses, extended pointer reports, independent axis
 settings, VIA limits and remappings, saved settings, and simulated reconnects.
 After flashing, check pointer feel, axis switching, VIA connectivity, and
@@ -173,7 +182,7 @@ firmware reports, not how a particular OS or application interprets them.
 - Plodah's [dragscroll_straighten module](https://github.com/plodah/qmk_modules/blob/c5e18e69e94e81c460d5f3acfd22fedc52975c56/dragscroll_straighten/dragscroll_straighten.c#L39-L82)
   and ViaMenus' [fractional scroll handling](https://github.com/plodah/ploopy_viamenus/blob/c13fbb74b676f6003b321d0bc48e31e17afd0f2e/users/viam/better_dragscroll.c#L123-L159)
   informed continuous axis selection and discarding suppressed-axis fractions.
-  This keymap implements its own smoothed-motion selector with hysteresis and
+  The drag scroll module implements its own smoothed-motion selector with hysteresis and
   emits at most one axis in straightened mode, including on ties. No code
   from either source was copied.
 - [QMK 0.33.8 stock Adept keymap](https://github.com/qmk/qmk_firmware/blob/0.33.8/keyboards/ploopyco/madromys/keymaps/default/keymap.c)

@@ -10,6 +10,9 @@ Personal [QMK userspace](https://docs.qmk.fm/newbs_external_userspace) for all m
 | `ploopyco/aplus/rev2_001` | [`meatcar`](keyboards/ploopyco/aplus/keymaps/meatcar/README.md) | Ploopy A+, RP2040; stock keymap, knobs, gestures and VIA; natural tap-to-latch ball scroll; keyboard from Ploopy's fork |
 | `fc660c` | [`via`](keyboards/fc660c/keymaps/via/README.md) | Hasu controller; stock-style defaults with VIA remapping, built separately |
 
+[`modules/meatcar/drag_scroll`](modules/meatcar/README.md) is the tap-to-latch
+ball scrolling both Ploopy keymaps share, packaged as a reusable QMK module.
+
 ## Setup and build
 
 The Nix development shell provides QMK and its toolchains on x86-64 Linux. For a
@@ -103,7 +106,7 @@ scripts/flash-ploopy ploopyco_aplus_rev2_001_meatcar.uf2
 ### Ploopy Adept
 
 The Adept is called `madromys` in QMK. Its `meatcar` keymap keeps the stock button
-positions, adds tap/hold scrolling, continuous straightening, and mode/DPI chords,
+positions, adds tap/hold high-resolution scrolling, continuous straightening, and mode/DPI chords,
 and exposes saved DPI, scrolling, and timing settings in VIA. Normal mode adds
 pointer acceleration; layer 1 leaves it disabled for macOS. See the
 [feature guide and source attribution](keyboards/ploopyco/madromys/keymaps/meatcar/README.md)

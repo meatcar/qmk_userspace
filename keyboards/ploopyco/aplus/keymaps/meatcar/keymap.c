@@ -310,15 +310,15 @@ void keyboard_post_init_user(void) {
     /* Set an initial colour to establish a baseline brightness for the RGB layers. */
     rgblight_sethsv(0, 0, RGBLIGHT_VAL_STEP * user_config.led_brightness);
 }  
-/* Linux and Windows enable the HID resolution multiplier; others get whole notches. */
-static bool hires_scroll(void) {
-    os_variant_t os = detected_host_os();
-    return !user_config.whole_notch_scroll && (os == OS_WINDOWS || os == OS_LINUX);
+/* Ball and knobs share one wheel mode; the control-layer toggle drops fractions. */
+static drag_scroll_wheel_t wheel_mode(void) {
+    drag_scroll_wheel_t wheel = drag_scroll_default_config().wheel;
+    return user_config.whole_notch_scroll && wheel == DRAG_SCROLL_WHEEL_SMOOTH ? DRAG_SCROLL_WHEEL_NOTCHES : wheel;
 }
 
 drag_scroll_config_t drag_scroll_get_config(void) {
     drag_scroll_config_t config = drag_scroll_default_config();
-    config.hires                = hires_scroll();
+    config.wheel                = wheel_mode();
     return config;
 }
 
@@ -611,7 +611,7 @@ report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
         }
 
         /* If we're on Windows or Linux, send hi-res scroll events. */
-        if ( hires_scroll() ) {
+        if ( wheel_mode() == DRAG_SCROLL_WHEEL_SMOOTH ) {
             
             if ( leftwheel_deadzone_distance > (TMAG5273_WHEEL_DEADZONE - 10) ||
                  leftwheel_deadzone_distance < (-TMAG5273_WHEEL_DEADZONE + 10)) {
@@ -645,6 +645,7 @@ report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
                high-res scrolling implementation. For more details, see:
                https://github.com/qmk/qmk_firmware/issues/17585#issuecomment-2325248167
                128 gives the scroll wheels "ticks". */
+            int16_t notch = wheel_mode() == DRAG_SCROLL_WHEEL_NOTCHES ? pointing_device_get_hires_scroll_resolution() : 1;
 
             leftwheel_lowres_scroll_tick += leftwheel_delta;
             rightwheel_lowres_scroll_tick += rightwheel_delta;
@@ -652,45 +653,45 @@ report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
             if( user_config.left_handed ) {
                 if( leftwheel_lowres_scroll_tick > TMAG5273_LOWRES_TICK_SIZE ) {
                     if( !user_config.horizontal_scroll_arrows ) {
-                        mouse_report.h = 1;
+                        mouse_report.h = notch;
                     }
                     leftwheel_lowres_scroll_tick = 0;
                 }
                 else if( leftwheel_lowres_scroll_tick < -TMAG5273_LOWRES_TICK_SIZE ) {
                     if( !user_config.horizontal_scroll_arrows ) {
-                        mouse_report.h = -1;
+                        mouse_report.h = -notch;
                     }
                     leftwheel_lowres_scroll_tick = 0;
                 }
 
                 if( rightwheel_lowres_scroll_tick > TMAG5273_LOWRES_TICK_SIZE ) {
-                    mouse_report.v = -1;
+                    mouse_report.v = -notch;
                     rightwheel_lowres_scroll_tick = 0;
                 }
                 else if( rightwheel_lowres_scroll_tick < -TMAG5273_LOWRES_TICK_SIZE ) {
-                    mouse_report.v = 1;
+                    mouse_report.v = notch;
                     rightwheel_lowres_scroll_tick = 0;
                 }
             }
             else {
                 if( leftwheel_lowres_scroll_tick > TMAG5273_LOWRES_TICK_SIZE ) {
-                    mouse_report.v = -1;
+                    mouse_report.v = -notch;
                     leftwheel_lowres_scroll_tick = 0;
                 }
                 else if( leftwheel_lowres_scroll_tick < -TMAG5273_LOWRES_TICK_SIZE ) {
-                    mouse_report.v = 1;
+                    mouse_report.v = notch;
                     leftwheel_lowres_scroll_tick = 0;
                 }
 
                 if( rightwheel_lowres_scroll_tick > TMAG5273_LOWRES_TICK_SIZE ) {
                     if( !user_config.horizontal_scroll_arrows ) {
-                        mouse_report.h = 1;
+                        mouse_report.h = notch;
                     }
                     rightwheel_lowres_scroll_tick = 0;
                 }
                 else if( rightwheel_lowres_scroll_tick < -TMAG5273_LOWRES_TICK_SIZE ) {
                     if( !user_config.horizontal_scroll_arrows ) {
-                        mouse_report.h = -1;
+                        mouse_report.h = -notch;
                     }
                     rightwheel_lowres_scroll_tick = 0;
                 }
